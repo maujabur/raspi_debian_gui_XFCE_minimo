@@ -17,6 +17,7 @@ O sistema é **100% livre de telemetria, pop-ups de atualização, descanso de t
     ├── 03_setup_autologin.sh
     ├── 04_disable_screen_sleep.sh
     └── 05_clean_boot_splash.sh
+    └── 06_xfce_customization.sh
 ```
 
 ---
@@ -55,6 +56,7 @@ cd /boot/firmware/scripts/
 ./03_setup_autologin.sh
 ./04_disable_screen_sleep.sh
 ./05_clean_boot_splash.sh
+./06_xfce_customization.sh
 ```
 
 Ao final do Script 05, dê um comando de reinício final:
@@ -72,3 +74,4 @@ sudo reboot
 * **`03_setup_autologin.sh`**: Detecta o usuário atual e configura o LightDM para pular a tela de senha, entrando direto na área de trabalho.
 * **`04_disable_screen_sleep.sh`**: Aplica travas físicas no XFCE, no LightDM e na raiz do X11 para impedir terminantemente que a tela apague, hiberne ou ative protetores de tela (essencial para totens e players de vídeo).
 * **`05_clean_boot_splash.sh`**: Remove a tela arco-íris de fábrica, oculta as mensagens de texto de carregamento (`[ OK ]`), corrige bugs de caminhos do Debian 13 e ativa o motor gráfico Plymouth para exibir a imagem `boot-logo.png` centralizada com um indicador de carregamento giratório.
+* **`06_xfce_customization.sh`** : Transforma a interface gráfica em um modo Kiosk industrial. Desativa o alinhamento magnético de janelas (*window snapping*), define o fundo do desktop como uma cor sólida escura (`#0f3212`), remove todos os ícones nativos da área de trabalho, remove a barra/dock inferior (painel 2), ativa a ocultação automática permanente do painel superior e altera o tema do sistema para `Adwaita-dark`. Também limpa e otimiza as preferências do terminal XFCE (fundo preto e sem barras de rolagem).
