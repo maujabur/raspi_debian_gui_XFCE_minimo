@@ -1,36 +1,73 @@
 #!/bin/bash
 echo "=== 6. APLICANDO PERSONALIZAÇÃO GRÁFICA DO XFCE ==="
 
-# 6.1 Window Manager: Desativa o Snapping nas bordas e em outras janelas
-xfconf-query -c xfwm4 -p /general/snap_to_border -n -t bool -s false
-xfwm4-settings --export-to-file /tmp/xfwm4.xml 2>/dev/null # Força gravação
+# 6.1 Rastreia a pasta atual e valida se a imagem do desktop existe
+DIR="$( cd "$( dirname "${BASH_SOURCE}" )" && pwd )"
+LOCAL_WALLPAPER="$DIR/desktop-wallpaper.png"
 
-# 6.2 Desktop Background: Estilo nenhum (cor sólida) e cor #0f3212
-# Usamos -t uint repetido para mapear os canais RGBA nativos do backend GVariant
-xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitorHDMI-A-1/workspace0/image-style -n -t int -s 0
-xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitorHDMI-A-1/workspace0/color-style -n -t int -s 0
-xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitorHDMI-A-1/workspace0/rgba1 -n -t uint -s 3855 -t uint -s 12850 -t uint -s 4626 -t uint -s 65535
+if [ ! -f "$LOCAL_WALLPAPER" ]; then
+    echo "ERRO: O arquivo 'desktop-wallpaper.png' nao foi encontrado na pasta atual!"
+    echo "Por favor, coloque a sua imagem de fundo na mesma pasta do script."
+    exit 1
+fi
 
-# Fallback genérico caso o driver gráfico mude o nome do monitor ativo
-xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitor0/workspace0/image-style -n -t int -s 0
-xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitor0/workspace0/color-style -n -t int -s 0
-xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitor0/workspace0/rgba1 -n -t uint -s 3855 -t uint -s 12850 -t uint -s 4626 -t uint -s 65535
+# Copia a sua imagem para a pasta global de backgrounds do sistema
+sudo mkdir -p /usr/share/backgrounds/custom
+sudo cp "$LOCAL_WALLPAPER" /usr/share/backgrounds/custom/my-background.png
+FINAL_WALLPAPER="/usr/share/backgrounds/custom/my-background.png"
 
-# 6.3 Desktop Icons: Desmarca Home, File System, Trash e Devices
-xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-home -n -t bool -s false
-xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-filesystem -n -t bool -s false
-xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-trash -n -t bool -s false
-xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-removable -n -t bool -s false
+# 6.2 Window Manager: Desativa o Snapping nas bordas e em outras janelas
+xfconf-query -c xfwm4 -p /general/snap_to_border -n -t bool -s false 2>/dev/null
+xfconf-query -c xfwm4 -p /general/snap_to_windows -n -t bool -s false 2>/dev/null
 
-# 6.4 Painel: Configura ocultação automática no Painel 1 (Sem apagar os itens)
-# Value 2 = Always Autohide (Ocultar sempre)
-xfconf-query -c xfce4-panel -p /panels/panel-1/autohide-behavior -n -t int -s 2
+# 6.3 Desktop Background & Icons: Sobrescreve o XML forçando a sua imagem
+# Desligamos o xfconfd temporariamente para ele não reescrever o lixo de cache
+pkill xfconfd 2>/dev/null
+mkdir -p ~/.config/xfce4/xfconf/xfce-perchannel-xml/
 
-# remove o painel 2 (barra inferior/dock) de forma segura se ele existir
+cat << EOF > ~/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-desktop" version="1.0">
+  <property name="backdrop" type="empty">
+    <property name="screen0" type="empty">
+      <!-- Aplica o caminho para todos os mapeamentos de monitores possiveis do Pi 4 -->
+      <property name="monitorHDMI-A-1" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="image-style" type="int" value="1"/>
+          <property name="last-image" type="string" value="$FINAL_WALLPAPER"/>
+        </property>
+      </property>
+      <property name="monitorHDMI-1" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="image-style" type="int" value="1"/>
+          <property name="last-image" type="string" value="$FINAL_WALLPAPER"/>
+        </property>
+      </property>
+      <property name="monitor0" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="image-style" type="int" value="1"/>
+          <property name="last-image" type="string" value="$FINAL_WALLPAPER"/>
+        </property>
+      </property>
+    </property>
+  </property>
+  <property name="desktop-icons" type="empty">
+    <property name="file-icons" type="empty">
+      <property name="show-home" type="bool" value="false"/>
+      <property name="show-filesystem" type="bool" value="false"/>
+      <property name="show-trash" type="bool" value="false"/>
+      <property name="show-removable" type="bool" value="false"/>
+    </property>
+  </property>
+</channel>
+EOF
+
+# 6.4 Painel: Configura ocultação automática no Painel 1 e remove Painel 2
+xfconf-query -c xfce4-panel -p /panels/panel-1/autohide-behavior -n -t int -s 2 2>/dev/null
 xfconf-query -c xfce4-panel -p /panels/panel-2 -r -R 2>/dev/null
 
 # 6.5 Appearance: Define o tema visual para Adwaita-dark
-xfconf-query -c xsettings -p /Net/ThemeName -n -t string -s "Adwaita-dark"
+xfconf-query -c xsettings -p /Net/ThemeName -n -t string -s "Adwaita-dark" 2>/dev/null
 
 # 6.6 Terminal Preferences: Fundo preto, sem barra de menu e sem scrollbar
 mkdir -p ~/.config/xfce4/terminal
@@ -52,5 +89,6 @@ ScrollingLines=1000
 EOF
 
 echo "--------------------------------------------------------"
-echo "Ajustes estéticos e ocultação de painel aplicados!"
+echo "Ajustes esteticos concluidos!"
+echo "O Raspberry Pi precisa reiniciar para aplicar a imagem."
 echo "--------------------------------------------------------"
