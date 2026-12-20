@@ -34,18 +34,57 @@ cat << EOF > ~/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml
       <property name="monitorHDMI-A-1" type="empty">
         <property name="workspace0" type="empty">
           <property name="image-style" type="int" value="1"/>
+          <property name="color-style" type="int" value="0"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0.023529"/>
+            <value type="double" value="0.086275"/>
+            <value type="double" value="0.000000"/>
+            <value type="double" value="1.000000"/>
+          </property>
+          <property name="rgba2" type="array">
+            <value type="double" value="0.023529"/>
+            <value type="double" value="0.086275"/>
+            <value type="double" value="0.000000"/>
+            <value type="double" value="1.000000"/>
+          </property>
           <property name="last-image" type="string" value="$FINAL_WALLPAPER"/>
         </property>
       </property>
       <property name="monitorHDMI-1" type="empty">
         <property name="workspace0" type="empty">
           <property name="image-style" type="int" value="1"/>
+          <property name="color-style" type="int" value="0"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0.023529"/>
+            <value type="double" value="0.086275"/>
+            <value type="double" value="0.000000"/>
+            <value type="double" value="1.000000"/>
+          </property>
+          <property name="rgba2" type="array">
+            <value type="double" value="0.023529"/>
+            <value type="double" value="0.086275"/>
+            <value type="double" value="0.000000"/>
+            <value type="double" value="1.000000"/>
+          </property>
           <property name="last-image" type="string" value="$FINAL_WALLPAPER"/>
         </property>
       </property>
       <property name="monitor0" type="empty">
         <property name="workspace0" type="empty">
           <property name="image-style" type="int" value="1"/>
+          <property name="color-style" type="int" value="0"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0.023529"/>
+            <value type="double" value="0.086275"/>
+            <value type="double" value="0.000000"/>
+            <value type="double" value="1.000000"/>
+          </property>
+          <property name="rgba2" type="array">
+            <value type="double" value="0.023529"/>
+            <value type="double" value="0.086275"/>
+            <value type="double" value="0.000000"/>
+            <value type="double" value="1.000000"/>
+          </property>
           <property name="last-image" type="string" value="$FINAL_WALLPAPER"/>
         </property>
       </property>
@@ -61,6 +100,34 @@ cat << EOF > ~/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml
   </property>
 </channel>
 EOF
+
+# Reinicia o daemon de configuracao e reproduz a sequencia da UI:
+# gradiente -> cor solida. Isso garante que o xfdesktop inicialize rgba1/rgba2.
+xfconfd >/dev/null 2>&1 &
+sleep 1
+
+BG_RGBA=(0.023529 0.086275 0.000000 1.000000) # #061600
+for MONITOR in monitorHDMI-A-1 monitorHDMI-1 monitor0; do
+    BASE="/backdrop/screen0/$MONITOR/workspace0"
+
+    # Passa primeiro por gradiente horizontal, como a UI faz.
+    xfconf-query -c xfce4-desktop -p "$BASE/color-style" -s 1 2>/dev/null || true
+
+    # Grava as duas cores como arrays RGBA. Remover e recriar evita
+    # conflito de tipo caso o Xfce tenha criado essas propriedades antes.
+    for RGBA_PROP in rgba1 rgba2; do
+        xfconf-query -c xfce4-desktop -p "$BASE/$RGBA_PROP" -r 2>/dev/null || true
+        xfconf-query -c xfce4-desktop -p "$BASE/$RGBA_PROP" -n \
+            -t double -t double -t double -t double \
+            -s "${BG_RGBA[0]}" -s "${BG_RGBA[1]}" -s "${BG_RGBA[2]}" -s "${BG_RGBA[3]}"
+    done
+
+    # Finalmente fixa Solid color.
+    xfconf-query -c xfce4-desktop -p "$BASE/color-style" -s 0 2>/dev/null || true
+done
+
+# Pede ao xfdesktop para redesenhar o fundo sem depender de reboot.
+xfdesktop --reload 2>/dev/null || true
 
 # 6.4 Painel: Configura ocultação automática no Painel 1 e remove Painel 2
 xfconf-query -c xfce4-panel -p /panels/panel-1/autohide-behavior -n -t int -s 2 2>/dev/null
